@@ -1,0 +1,53 @@
+:root { color-scheme: dark; --ink: #101010; --paper: #f7f7f4; --blue: #302aff; --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--ink); color: var(--paper); font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+body { min-height: 100svh; height: 100dvh; }
+button { color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid white; outline-offset: -3px; }
+#sound { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 10; display: grid; place-items: center; width: 3rem; height: 3rem; border: 0; border-radius: 50%; background: #101010e8; color: white; }
+#sound[aria-pressed=true] { background: var(--blue); }
+#sound svg { width: 1.35rem; height: 1.35rem; }
+#sound .on, #sound[aria-pressed=true] .off { display: none; }
+#sound[aria-pressed=true] .on { display: initial; }
+#wall { position: relative; height: 100%; isolation: isolate; overflow: hidden; }
+#mosaic, #tiles { position: absolute; inset: 0; width: 100%; height: 100%; }
+#tiles { display: flex; flex-direction: column; }
+.row { display: flex; flex: 1; min-height: 0; }
+.tile { position: relative; flex: 1 1 0; min-width: 0; background: transparent; border: 0; padding: 0; }
+.tile:focus-visible { outline-color: var(--blue); z-index: 4; }
+.tile.active { z-index: 6; }
+.tile.receding { z-index: 5; }
+.tile-preview { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; visibility: hidden; background: #000; transform: translate(0, 0); transition: width 240ms, height 240ms, transform 240ms, visibility 0s 240ms; transition-timing-function: cubic-bezier(.2,.75,.25,1); }
+.tile.active .tile-preview { pointer-events: auto; visibility: visible; width: var(--zoom-width); height: var(--zoom-height); transform: translate(var(--zoom-x), var(--zoom-y)); transition-delay: 0s; }
+.tile-preview canvas, .tile-preview video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sharp-thumbnail { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; visibility: hidden; }
+.cursor-reveal { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cursor-reveal-trail { animation: reveal-trail-fade 740ms ease-out forwards; }
+@keyframes reveal-trail-fade { from { opacity: .9; } to { opacity: 0; } }
+.tile-preview canvas { object-fit: cover; }
+.tile-preview video { object-fit: cover; opacity: 0; transition: opacity 110ms ease; }
+.tile-preview video.ready { opacity: 1; }
+#wall.playing #mosaic { filter: url(#la-pink-bitmap); }
+@media (prefers-reduced-motion: reduce) {
+  .tile-preview, .tile-preview video { transition: none; }
+}
+.logo { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: clamp(6rem, 12vw, 11rem); z-index: 7; pointer-events: none; clip-path: circle(45.6%); }
+.viewer-logo { position: fixed; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#viewer { position: fixed; inset: 0; width: min(94vw, 72rem); max-width: none; padding: 0; margin: auto; color: var(--paper); background: var(--ink); border: 0; }
+#viewer::backdrop { background: rgb(0 0 0 / .86); }
+.viewer-bar { display: flex; justify-content: flex-end; padding: .5rem .9rem; }
+.close { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.4rem; padding: 0 .9rem; border: 0; border-radius: 2rem; background: #252525; color: var(--paper); }
+.close span { font-size: 1.35rem; font-weight: 350; }
+#stage { display: grid; place-items: center; background: black; }
+#stage video { width: 100%; max-height: 77dvh; display: block; object-fit: contain; }
+#player-error { margin: 1rem; }
+@media (max-width: 620px) {
+  #viewer { width: 98vw; }
+}
+
+@media (any-pointer: fine) {
+  body { cursor: url("media/cursor.svg?v=2") 8 8, auto; }
+  button { cursor: url("media/cursor.svg?v=2") 8 8, pointer; }
+}
+
