@@ -214,23 +214,29 @@ else {
   requestAnimationFrame(tick);
 }
 function zoomGridBlock(index, columns, rows, tileAspect) {
-  const varySize = matchMedia('(any-hover: hover)').matches;
+  const clipAspect = clips[index].ratio;
+  const aspectError = (width, height) => Math.abs(Math.log(tileAspect * width / height / clipAspect));
   const blockSizes = [[4, 2], [3, 2], [3, 3], [2, 3], [2, 4]];
-  if (varySize) blockSizes.push([4, 3], [3, 4]);
-  if (varySize && columns >= 5) blockSizes.push([5, 2]);
-  const ranked = blockSizes.map(([width, height]) => ({
-    width, height,
-    score: Math.abs(Math.log(tileAspect * width / height / clips[index].ratio))
-  })).sort((a, b) => a.score - b.score);
+  const [normalWidth, normalHeight] = blockSizes.reduce((best, size) =>
+    aspectError(...size) < aspectError(...best) ? size : best
+  );
+  let width = normalWidth;
+  let height = normalHeight;
 
-  const best = ranked[0];
-  const byArea = new Map();
-  for (const block of ranked) {
-    const area = block.width * block.height;
-    if (block.score <= best.score + .36 && !byArea.has(area)) byArea.set(area, block);
+  // A larger preview must add both columns and rows, with a comparable crop.
+  if (index % 3 === 0 && matchMedia('(any-hover: hover)').matches) {
+    let bestError = Math.max(.24, aspectError(width, height) + .1);
+    for (let w = normalWidth + 1; w <= Math.min(columns, normalWidth + 2); w++) {
+      for (let h = normalHeight + 1; h <= Math.min(rows, normalHeight + 2); h++) {
+        const error = aspectError(w, h);
+        if (error < bestError) {
+          width = w;
+          height = h;
+          bestError = error;
+        }
+      }
+    }
   }
-  const choices = [...byArea.values()];
-  const { width, height } = varySize ? choices[index % choices.length] : best;
   const column = Math.max(0, Math.min(columns - width, index % columns - Math.floor((width - 1) / 2)));
   const row = Math.max(0, Math.min(rows - height, Math.floor(index / columns) - Math.floor((height - 1) / 2)));
   return {
