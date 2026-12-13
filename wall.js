@@ -1,3 +1,9 @@
+const atlasPositions = new Map(clips.map((clip, index) => [clip.src, index]));
+for (let index = clips.length - 1; index > 0; index--) {
+  const other = Math.floor(Math.random() * (index + 1));
+  [clips[index], clips[other]] = [clips[other], clips[index]];
+}
+
 const byId = id => document.getElementById(id);
 const wall = byId('wall');
 const tiles = byId('tiles');
@@ -67,8 +73,9 @@ function drawTile(target, source, index, x, y, width, height, color) {
   const tileHeight = styleHeight / atlasRows;
   const cropWidth = Math.min(tileWidth, tileHeight * width / height);
   const cropHeight = Math.min(tileHeight, tileWidth * height / width);
-  const sourceX = (index % atlasColumns) * tileWidth + (tileWidth - cropWidth) / 2;
-  const sourceY = (color ? 0 : styleHeight) + Math.floor(index / atlasColumns) * tileHeight + (tileHeight - cropHeight) / 2;
+  const atlasIndex = atlasPositions.get(clips[index].src);
+  const sourceX = (atlasIndex % atlasColumns) * tileWidth + (tileWidth - cropWidth) / 2;
+  const sourceY = (color ? 0 : styleHeight) + Math.floor(atlasIndex / atlasColumns) * tileHeight + (tileHeight - cropHeight) / 2;
   target.imageSmoothingEnabled = color;
   target.drawImage(source, sourceX, sourceY, cropWidth, cropHeight, x, y, width, height);
 }
