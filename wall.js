@@ -3,8 +3,6 @@ const wall = byId('wall');
 const tiles = byId('tiles');
 const canvas = byId('mosaic');
 const context = canvas.getContext('2d', { alpha: false });
-const viewer = byId('viewer');
-const stage = byId('stage');
 const sound = byId('sound');
 const hint = byId('hint');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -23,7 +21,8 @@ player.loop = true;
 player.preload = 'metadata';
 
 let active = -1;
-let openIndex = -1;
+let activeByTap = false;
+let lastPointerType;
 let soundMode = 'auto';
 let canHear = false;
 let paused = reducedMotion.matches;
@@ -32,7 +31,6 @@ let atlasStarting = false;
 let previousPreview = -1;
 let rects = [];
 let lastColumns;
-let opener;
 const buttons = [];
 const atlasColumns = 8;
 const atlasRows = 6;
@@ -81,7 +79,7 @@ function paint() {
     const { x, y, w, h } = rects[index];
     drawTile(context, source, index, x, y, w, h, index === active);
   }
-  if (active >= 0 && !viewer.open) paintTile(active);
+  if (active >= 0) paintTile(active);
 }
 
 function trackReveal(event) {
@@ -276,11 +274,10 @@ function layout() {
 }
 
 function updateMotion() {
-  const moving = !paused && !document.hidden && !viewer.open;
+  const moving = !paused && !document.hidden;
   const logoSrc = paused || document.hidden ? 'media/logo-still.png' : 'media/logo.gif';
-  for (const logo of [byId('logo'), byId('viewer-logo')]) {
-    if (logo.getAttribute('src') !== logoSrc) logo.src = logoSrc;
-  }
+  const logo = byId('logo');
+  if (logo.getAttribute('src') !== logoSrc) logo.src = logoSrc;
   if (moving && atlas.paused && !atlasStarting) {
     if (!atlas.hasAttribute('src')) atlas.src = 'media/wall.mp4?v=7';
     atlasStarting = true;
@@ -305,10 +302,10 @@ function collapseTile() {
 
 function leaveTile() {
   clearHover();
-  if (openIndex >= 0) return;
   ++revision;
   collapseTile();
   active = -1;
+  activeByTap = false;
   player.pause();
   player.remove();
   wall.classList.remove('playing');
@@ -316,26 +313,22 @@ function leaveTile() {
   updateHint();
 }
 
-async function startPlayer(index, expanded, thumbnailTime) {
+async function startPlayer(index, thumbnailTime, byTap = false) {
   const version = ++revision;
   const clip = clips[index];
   collapseTile();
   active = index;
+  activeByTap = byTap;
   player.pause();
   player.classList.remove('ready');
-  player.controls = expanded;
   player.setAttribute('aria-label', clip.title);
   player.muted = soundMode === 'off';
-  if (expanded) stage.append(player);
-  else {
-    const button = buttons[index];
-    paintTile(index);
-    button.classList.remove('receding');
-    button.classList.add('active');
-    const preview = button.querySelector('.tile-preview');
-    preview.append(player);
-  }
-  const start = expanded ? 0 : (thumbnailTime ?? clip.offset + (atlas.currentTime || 0));
+  const button = buttons[index];
+  paintTile(index);
+  button.classList.remove('receding');
+  button.classList.add('active');
+  button.querySelector('.tile-preview').append(player);
+  const start = thumbnailTime ?? clip.offset + (atlas.currentTime || 0);
   const reveal = () => {
     if (revision === version) player.classList.add('ready');
   };
@@ -365,29 +358,16 @@ async function startPlayer(index, expanded, thumbnailTime) {
       canHear = false;
       soundMode = 'auto';
       updateSound();
-      updateHint('Enable sound to listen on hover');
-      try { await player.play(); } catch { /* The native controls allow manual playback in the viewer. */ }
-    } else if (expanded) byId('player-error').hidden = false;
-    else updateHint('Click to open this video');
+      updateHint('Enable sound to listen');
+      try { await player.play(); } catch { updateHint('This video couldn’t play.'); }
+    } else updateHint('This video couldn’t play.');
   }
-}
-
-function openClip(index) {
-  clearHover();
-  opener = buttons[index];
-  openIndex = index;
-  byId('player-error').hidden = true;
-  viewer.showModal();
-  updateMotion();
-  startPlayer(index, true);
-  byId('close').focus();
 }
 
 clips.forEach((clip, index) => {
   const button = document.createElement('button');
   button.className = 'tile';
   button.setAttribute('aria-label', 'Watch ' + clip.title);
-  button.setAttribute('aria-haspopup', 'dialog');
   const preview = document.createElement('span');
   preview.className = 'tile-preview';
   preview.setAttribute('aria-hidden', 'true');
@@ -399,7 +379,7 @@ clips.forEach((clip, index) => {
     if (event.propertyName === 'width') button.classList.remove('receding');
   });
   button.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'touch' || viewer.open) return;
+    if (event.pointerType === 'touch') return;
     clearHover();
     if (active >= 0) leaveTile();
     hoverIndex = index;
@@ -413,14 +393,15 @@ clips.forEach((clip, index) => {
       hoverTimer = setTimeout(() => {
         const time = hoverThumbnail?.classList.contains('ready') ? hoverThumbnail.currentTime : undefined;
         clearHover();
-        startPlayer(index, false, time);
+        startPlayer(index, time);
       }, hoverDuration);
     }
   });
   button.addEventListener('pointermove', event => {
     if (hoverIndex === index) trackReveal(event);
   });
-  button.addEventListener('pointerleave', () => {
+  button.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'touch' || activeByTap) return;
     if (active === index) leaveTile();
     else if (hoverIndex === index) {
       if (!paused) leaveRevealTrail(button);
@@ -429,16 +410,33 @@ clips.forEach((clip, index) => {
     }
   });
   button.addEventListener('focus', () => {
-    if (button.matches(':focus-visible') && !viewer.open && !paused) startPlayer(index, false);
+    if (button.matches(':focus-visible') && lastPointerType !== 'touch' && !paused) startPlayer(index);
   });
   button.addEventListener('blur', () => {
-    if (active === index) leaveTile();
+    if (active === index && !activeByTap) leaveTile();
   });
-  button.addEventListener('click', () => openClip(index));
+  button.addEventListener('click', event => {
+    if ((event.pointerType || lastPointerType) !== 'touch' || activeByTap) return;
+    clearHover();
+    startPlayer(index, undefined, true);
+  });
   buttons.push(button);
 });
 
-document.addEventListener('pointerdown', updateMotion, { passive: true });
+document.addEventListener('pointerdown', event => {
+  lastPointerType = event.pointerType;
+  updateMotion();
+}, { passive: true });
+document.addEventListener('click', event => {
+  if (!activeByTap || buttons[active].contains(event.target)) return;
+  leaveTile();
+  // A tap on another thumbnail closes the current video before another opens.
+  if (event.target.closest('.tile')) event.stopPropagation();
+}, { capture: true });
+document.addEventListener('keydown', event => {
+  lastPointerType = undefined;
+  if (event.key === 'Escape' && active >= 0) leaveTile();
+});
 sound.addEventListener('click', () => {
   const enable = sound.getAttribute('aria-pressed') === 'false';
   soundMode = enable ? 'on' : 'off';
@@ -452,19 +450,6 @@ sound.addEventListener('click', () => {
   updateSound();
   updateHint();
 });
-byId('close').addEventListener('click', () => viewer.close());
-viewer.addEventListener('click', event => {
-  if (event.target === viewer) {
-    const r = viewer.getBoundingClientRect();
-    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) viewer.close();
-  }
-});
-viewer.addEventListener('close', () => {
-  openIndex = -1;
-  leaveTile();
-  updateMotion();
-  opener?.focus({ preventScroll: true });
-});
 player.addEventListener('playing', () => {
   if (active >= 0) wall.classList.add('playing');
 });
@@ -472,13 +457,10 @@ player.addEventListener('pause', () => {
   if (player.paused) wall.classList.remove('playing');
 });
 player.addEventListener('error', () => {
-  if (viewer.open) byId('player-error').hidden = false;
+  if (active >= 0) updateHint('This video couldn’t load.');
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    if (viewer.open) player.pause();
-    else leaveTile();
-  }
+  if (document.hidden) leaveTile();
   updateMotion();
 });
 reducedMotion.addEventListener('change', event => {

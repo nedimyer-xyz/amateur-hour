@@ -32,20 +32,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -3px; }
   .tile-preview, .tile-preview video { transition: none; }
 }
 .logo { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: clamp(6rem, 12vw, 11rem); z-index: 7; pointer-events: none; clip-path: circle(45.6%); }
-.viewer-logo { position: fixed; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#viewer { position: fixed; inset: 0; width: min(94vw, 72rem); max-width: none; padding: 0; margin: auto; color: var(--paper); background: var(--ink); border: 0; }
-#viewer::backdrop { background: rgb(0 0 0 / .86); }
-.viewer-bar { display: flex; justify-content: flex-end; padding: .5rem .9rem; }
-.close { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.4rem; padding: 0 .9rem; border: 0; border-radius: 2rem; background: #252525; color: var(--paper); }
-.close span { font-size: 1.35rem; font-weight: 350; }
-#stage { display: grid; place-items: center; background: black; }
-#stage video { width: 100%; max-height: 77dvh; display: block; object-fit: contain; }
-#player-error { margin: 1rem; }
-@media (max-width: 620px) {
-  #viewer { width: 98vw; }
-}
-
 @media (any-pointer: fine) {
   body { cursor: url("media/cursor.svg?v=2") 8 8, auto; }
   button { cursor: url("media/cursor.svg?v=2") 8 8, pointer; }
