@@ -214,20 +214,23 @@ else {
   requestAnimationFrame(tick);
 }
 function zoomGridBlock(index, columns, rows, tileAspect) {
-  // Choose a block of whole thumbnails with the closest shape to the video.
+  const varySize = matchMedia('(any-hover: hover)').matches;
   const blockSizes = [[4, 2], [3, 2], [3, 3], [2, 3], [2, 4]];
-  const clipAspect = clips[index].ratio;
-  let best = blockSizes[0];
-  let bestScore = Infinity;
-  for (const [width, height] of blockSizes) {
-    const aspect = tileAspect * width / height;
-    const score = Math.abs(Math.log(aspect / clipAspect));
-    if (score < bestScore) {
-      best = [width, height];
-      bestScore = score;
-    }
+  if (varySize) blockSizes.push([4, 3], [3, 4]);
+  if (varySize && columns >= 5) blockSizes.push([5, 2]);
+  const ranked = blockSizes.map(([width, height]) => ({
+    width, height,
+    score: Math.abs(Math.log(tileAspect * width / height / clips[index].ratio))
+  })).sort((a, b) => a.score - b.score);
+
+  const best = ranked[0];
+  const byArea = new Map();
+  for (const block of ranked) {
+    const area = block.width * block.height;
+    if (block.score <= best.score + .36 && !byArea.has(area)) byArea.set(area, block);
   }
-  const [width, height] = best;
+  const choices = [...byArea.values()];
+  const { width, height } = varySize ? choices[index % choices.length] : best;
   const column = Math.max(0, Math.min(columns - width, index % columns - Math.floor((width - 1) / 2)));
   const row = Math.max(0, Math.min(rows - height, Math.floor(index / columns) - Math.floor((height - 1) / 2)));
   return {
